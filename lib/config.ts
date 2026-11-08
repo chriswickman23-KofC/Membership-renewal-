@@ -13,7 +13,7 @@ export interface Tier {
 }
 
 export const TIERS: Tier[] = [
-  { id: "individual", name: "Individual", priceCents: 5000, description: "One adult member" },
+  { id: "individual", name: "Individual", priceCents: 4000, description: "One adult member" },
   { id: "under_25", name: "25 and Under", priceCents: 3200, description: "Members aged 25 and under" },
 ];
 
@@ -41,14 +41,14 @@ export const COUNCIL_NUMBER = "11136";
 
 export const DONATION_FUNDS: DonationFund[] = [
   {
-    id: "VKCCI", slug: "vkcci", name: "VKCCI", description: "Support the programs and community work of VKCCI.",
+    id: "VKCCI", slug: "vkcci", name: "VKCCI", description: "VKCCI is a Virginia Knights of Columbus charity that helps Virginia residents who, through no fault of their own, can’t afford life’s essentials, including food, clothing, housing, and medical care.",
     // CardPointe's pay page doesn't accept prefilled fields, so donors type the number into "Member #".
     website: "https://virginiaknights.securepayments.cardpointe.com/pay",
     councilField: "Member #",
     councilPrefilled: false,
   },
   {
-    id: "KOVAR", slug: "kovar", name: "KOVAR", description: "Support the programs and community work of KOVAR.",
+    id: "KOVAR", slug: "kovar", name: "KOVAR", description: "KOVAR is a Virginia Knights of Columbus charity established to empower nonprofit organizations with financial support to improve access to affordable housing, job training, sports participation, and personal care for Virginians with Intellectual Disabilities.",
     // GiveDirect fills its "Council Number" field (txt1) from the link.
     website: `https://donate.givedirect.org/?cid=1467&txt1=${COUNCIL_NUMBER}`,
     councilField: "Council Number",
