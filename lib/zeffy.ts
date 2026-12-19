@@ -57,11 +57,12 @@ export interface ZeffyPayment {
 
 const norm = (s: string | null | undefined) => (s ?? "").toLowerCase().replace(/\s+/g, " ").trim();
 
-/** Zeffy rate titles must contain the level name (e.g. "Individual", "25 and Under"). */
+/** Finds the level whose zeffyOptions name appears in the Zeffy option title. */
 function matchTier(title: string | null): Tier | undefined {
   const t = norm(title);
-  // Longest name first so a title can't match a shorter level by accident.
-  return [...TIERS].sort((a, b) => b.name.length - a.name.length).find((tier) => t.includes(norm(tier.name)));
+  // Try the longest names first so a title can't match a shorter, more general name by accident.
+  const names = TIERS.flatMap((tier) => tier.zeffyOptions.map((name) => ({ tier, name: norm(name) })));
+  return names.sort((a, b) => b.name.length - a.name.length).find((n) => t.includes(n.name))?.tier;
 }
 
 function isPenny(item: ZeffyItem): boolean {

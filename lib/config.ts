@@ -10,11 +10,19 @@ export interface Tier {
   name: string;
   priceCents: number;
   description: string;
+  /** Names of the matching option on the Zeffy membership form (matched ignoring case). */
+  zeffyOptions: string[];
 }
 
 export const TIERS: Tier[] = [
-  { id: "individual", name: "Individual", priceCents: 5000, description: "One adult member" },
-  { id: "under_25", name: "25 and Under", priceCents: 3200, description: "Members aged 25 and under" },
+  {
+    id: "individual", name: "Individual", priceCents: 5000, description: "One adult member",
+    zeffyOptions: ["Annual Membership Dues", "Individual"],
+  },
+  {
+    id: "under_25", name: "25 and Under", priceCents: 3200, description: "Members aged 25 and under",
+    zeffyOptions: ["25 and Under"],
+  },
 ];
 
 export function getTier(id: string): Tier | undefined {
