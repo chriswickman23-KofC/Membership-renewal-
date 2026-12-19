@@ -7,7 +7,8 @@ import { getTier } from "@/lib/config";
 import { transaction } from "@/lib/db";
 import { duesItems } from "@/lib/dues";
 import { addYears } from "@/lib/format";
-import { processRenewals } from "@/lib/renewals";
+import { updateMemberStatuses } from "@/lib/renewals";
+import { syncFromZeffy } from "@/lib/zeffy";
 import { getMember, insertPayment, updateMember } from "@/lib/repo";
 
 export async function loginAction(_prev: { error: string | null }, fd: FormData): Promise<{ error: string | null }> {
@@ -21,18 +22,22 @@ export async function logoutAction() {
   redirect("/admin/login");
 }
 
-export async function runRenewalsAction() {
+/** Pulls new payments from Zeffy, then brings member statuses up to date. */
+export async function syncZeffyAction() {
   await requireAdmin();
-  const r = await processRenewals();
+  const params = new URLSearchParams();
+  try {
+    const r = await syncFromZeffy();
+    params.set("added", String(r.added));
+    params.set("skipped", String(r.skipped.length));
+    if (r.skipped.length) params.set("skipped_detail", r.skipped.slice(0, 5).join("; "));
+  } catch (err) {
+    params.set("sync_error", err instanceof Error ? err.message : String(err));
+  }
+  const s = updateMemberStatuses();
+  params.set("expired", String(s.expired));
   revalidatePath("/admin", "layout");
-  redirect(`/admin?renewed=${r.renewed}&failed=${r.failed}&expired=${r.expired}`);
-}
-
-export async function setAutoRenewAction(fd: FormData) {
-  await requireAdmin();
-  const id = Number(fd.get("id"));
-  updateMember(id, { auto_renew: fd.get("auto_renew") === "1" ? 1 : 0 });
-  revalidatePath(`/admin/members/${id}`);
+  redirect(`/admin?${params}`);
 }
 
 export async function setPennyPerDayAction(fd: FormData) {

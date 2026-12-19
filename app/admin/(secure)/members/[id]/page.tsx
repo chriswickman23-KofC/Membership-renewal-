@@ -3,7 +3,7 @@ import StatusBadge from "@/components/StatusBadge";
 import { PENNY_PER_DAY, getTier } from "@/lib/config";
 import { formatCents, formatDate, formatDateTime } from "@/lib/format";
 import { getMember, listPaymentsForMember } from "@/lib/repo";
-import { cancelMembershipAction, recordOfflinePaymentAction, saveNotesAction, setAutoRenewAction, setPennyPerDayAction } from "../../../actions";
+import { cancelMembershipAction, recordOfflinePaymentAction, saveNotesAction, setPennyPerDayAction } from "../../../actions";
 
 export default async function MemberPage({ params }: { params: Promise<{ id: string }> }) {
   const member = getMember(Number((await params).id));
@@ -27,19 +27,10 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
             <dt>Member since</dt><dd>{formatDate(member.joined_at)}</dd>
             <dt>Expires</dt><dd>{formatDate(member.expires_at)}</dd>
             <dt>Penny per Knight</dt><dd>{member.penny_per_day ? `Yes (${formatCents(PENNY_PER_DAY.priceCents)}/yr)` : "No"}</dd>
-            <dt>Auto-renew</dt><dd>{member.auto_renew ? "On" : "Off"}</dd>
-            <dt>Saved card</dt><dd>{member.card_last4 ? `${member.card_brand} ending ${member.card_last4}` : "None"}</dd>
+            <dt>Auto-renew</dt><dd>{member.auto_renew ? "On (in Zeffy)" : "Off"}</dd>
+            <dt>Last card used</dt><dd>{member.card_last4 ? `${member.card_brand ?? "Card"} ending ${member.card_last4}` : "—"}</dd>
           </dl>
           <div className="actions">
-            {member.status !== "cancelled" && (
-              <form action={setAutoRenewAction}>
-                <input type="hidden" name="id" value={member.id} />
-                <input type="hidden" name="auto_renew" value={member.auto_renew ? "0" : "1"} />
-                <button className="btn" disabled={!member.auto_renew && !member.payment_token}>
-                  {member.auto_renew ? "Turn off auto-renew" : "Turn on auto-renew"}
-                </button>
-              </form>
-            )}
             <form action={setPennyPerDayAction}>
               <input type="hidden" name="id" value={member.id} />
               <input type="hidden" name="penny_per_day" value={member.penny_per_day ? "0" : "1"} />
@@ -52,6 +43,10 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
               </form>
             )}
           </div>
+          <p className="muted small">
+            Card changes and auto-renewal are managed in Zeffy. Cancelling here only updates this list; stop a member&apos;s
+            Zeffy auto-renewal in the Zeffy dashboard.
+          </p>
         </section>
 
         <section className="card">

@@ -1,7 +1,7 @@
-# Membership & Donations
+# Membership & Donations — Knights of Columbus Council 11136
 
-A membership management and payment system with annual auto-renewing dues.
-Donations to **VKCCI** and **KOVAR** link out to each organization's own website.
+A membership site with annual dues paid through **[Zeffy](https://www.zeffy.com)**, a member list and admin
+dashboard, and links for donations to **VKCCI** and **KOVAR** on their own websites.
 
 Built with Next.js 16 and SQLite (Node's built-in `node:sqlite`, so no native dependencies). Requires Node 22.13+.
 
@@ -9,7 +9,7 @@ Built with Next.js 16 and SQLite (Node's built-in `node:sqlite`, so no native de
 
 ```bash
 npm install
-cp .env.example .env.local   # then set ADMIN_PASSWORD and CRON_SECRET
+cp .env.example .env.local   # then fill in the values
 npm run dev
 ```
 
@@ -18,52 +18,59 @@ npm run dev
 
 Data is stored in `data/membership.db`. Override the folder with `DATA_DIR`.
 
-## What's included
+## How payments work
 
-**Public**
-- `/join`: pick a membership level and opt in to auto-renew. VKCCI and KOVAR each have a "Donate on the … website" button that opens that organization's donation page in a new tab, so the membership form isn't lost.
-- **Penny per Knight per Day** ($3.65/yr, `PENNY_PER_DAY` in `lib/config.ts`): an optional add-on, checked by default, charged with dues and renewed with them each year. Staff can add or remove it per member; it's reported as its own line in revenue and exports.
-- Council number **11136** (`COUNCIL_NUMBER` in `lib/config.ts`): the KOVAR (GiveDirect) link fills in its "Council Number" field automatically. VKCCI's CardPointe page can't be prefilled, so donors are told to enter 11136 in its "Member #" field and get a Copy button.
-- "Donate to VKCCI / KOVAR" links in the header and on the home page go straight to each organization's website.
-- `/receipt/<token>`: an itemized receipt. Links are unguessable tokens, not sequential IDs.
-- Joining again with an existing email renews early and adds a year to the current expiry.
+Zeffy handles all card payments. The site never sees card numbers.
 
-**Admin**
-- Dashboard: member counts by status, membership revenue (year to date and all time), memberships expiring in the next 30 days, recent payments.
-- Members: search and filter, plus a detail page where staff can turn auto-renew on or off, cancel, record a cash or check payment (adds a year), and keep notes.
-- Payments: every attempt, including failures.
-- CSV exports for members and payments.
+- **Joining:** `/join` shows the council's Zeffy membership form (`ZEFFY_FORM_URL`). Members pay, choose yearly
+  auto-renewal, and add Penny per Knight per Day there.
+- **Renewals and card updates:** Zeffy charges yearly renewals to the saved card. Members update their card or turn off
+  auto-renewal in their Zeffy account (link in their Zeffy receipt email).
+- **Member list:** Zeffy membership payments are copied into the local member list in two ways:
+  - **Sync from Zeffy** button on the admin dashboard, or the daily scheduled call below (uses `ZEFFY_API_KEY`).
+  - **Webhook** at `/api/zeffy/webhook` for instant updates once the site is online (uses `ZEFFY_WEBHOOK_SECRET`).
+    Each delivery's `Zeffy-Signature` is checked, and the same payment is never recorded twice.
+- **Cash and check:** staff record these on a member's admin page.
 
-**Auto-renewal** (`lib/renewals.ts`)
-- When a membership reaches its expiry date, the saved card is charged for one more year. The anniversary date is kept.
-- If the charge fails, the member becomes `past_due` and the charge is retried every 3 days.
-- Past-due memberships expire after a 14-day grace period. Memberships without auto-renew expire on their expiry date.
-- Run renewals daily from any scheduler:
+### Setting up Zeffy (one time)
+
+1. Create the council's Zeffy account and a **membership form** with yearly memberships.
+2. Name the form's options so they contain the level names in `lib/config.ts`, for example
+   **"Individual Membership"** ($50) and **"25 and Under"** ($32), plus an add-on whose name contains
+   **"Penny"** ($3.65). The sync uses these names to set each member's level and Penny status; payments it
+   can't match are listed as "skipped" on the dashboard.
+3. In the form's **Share → Embed** options, copy the form's embed URL into `ZEFFY_FORM_URL`.
+4. Under **Settings → Integrations**, create an API key (shown once) and put it in `ZEFFY_API_KEY`.
+5. Optional: set `ZEFFY_MEMBERSHIP_CAMPAIGN_ID` to that form's ID so only its payments are imported.
+6. Once the site is online: under **Settings → Integrations → Webhook**, add
+   `https://<your site>/api/zeffy/webhook` and put the signing secret in `ZEFFY_WEBHOOK_SECRET`.
+
+### Member statuses
+
+- A membership with auto-renew becomes `past_due` when its expiry passes and Zeffy's renewal payment hasn't arrived,
+  then `expired` after a 14-day grace period (`RENEWAL_GRACE_DAYS`).
+- A membership without auto-renew expires on its expiry date.
+- Run the sync and status update daily from any scheduler:
   ```bash
   curl -X POST -H "Authorization: Bearer $CRON_SECRET" https://your-site/api/cron/renewals
   ```
-  Or click **Run due renewals now** on the dashboard.
+
+## What else is included
+
+- **Donations:** VKCCI and KOVAR each have a "Donate on the … website" button that opens their donation page in a
+  new tab. Council number **11136** (`COUNCIL_NUMBER` in `lib/config.ts`) is filled in automatically on KOVAR's
+  GiveDirect form; VKCCI's CardPointe page can't be prefilled, so donors are told to enter it in the "Member #" field.
+- **Admin dashboard:** member counts by status, revenue for dues and Penny per Knight (year to date and all time),
+  memberships expiring in the next 30 days, and recent payments.
+- **Members:** search and filter; each member's page shows their level, expiry, Penny status, and payment history,
+  and lets staff record cash or check payments, cancel, and keep notes.
+- **CSV exports** for members and payments.
 
 ## Configuration
 
-Edit `lib/config.ts` to change membership levels and prices, the VKCCI and KOVAR website links, and the grace and retry periods.
-Set the organization name with `ORG_NAME`.
-
-## Payments (currently mocked)
-
-`lib/payments/mock.ts` simulates a processor; no money moves and full card numbers are never stored. Test cards (any future expiry, any CVC):
-
-| Card | Result |
-| --- | --- |
-| 4242 4242 4242 4242 | Succeeds |
-| 4000 0000 0000 0002 | Declined |
-| 4000 0000 0000 9995 | Insufficient funds |
-| 4000 0000 0000 0341 | First payment succeeds; auto-renewals fail |
-
-To go live, write a provider that implements `PaymentProvider` (`lib/payments/types.ts`) and set it in `lib/payments/index.ts`.
-With Stripe, replace the card fields with Stripe Elements so card data never reaches this server.
+Edit `lib/config.ts` for membership levels and prices, Penny per Knight per Day, the VKCCI and KOVAR links, and the
+grace period. Set the organization name with `ORG_NAME`.
 
 ## Not built yet
-- Email receipts and renewal reminders (the dashboard lists who to remind).
-- Self-service member portal (update card, cancel auto-renew).
-- Real payment processor and production hosting.
+- Email reminders for memberships without auto-renew (the dashboard lists who to remind).
+- Production hosting.

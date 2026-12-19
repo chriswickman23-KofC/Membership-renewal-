@@ -57,6 +57,13 @@ CREATE INDEX IF NOT EXISTS idx_payments_member ON payments(member_id);
 CREATE INDEX IF NOT EXISTS idx_items_payment ON payment_items(payment_id);
 CREATE INDEX IF NOT EXISTS idx_items_fund ON payment_items(fund);
 CREATE INDEX IF NOT EXISTS idx_members_expires ON members(expires_at);
+-- A Zeffy payment is recorded at most once, however many times it is synced or delivered.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_payments_zeffy_ref ON payments(provider_ref) WHERE provider = 'zeffy';
+
+CREATE TABLE IF NOT EXISTS settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
 `;
 
 const globalForDb = globalThis as unknown as { __membershipDb?: DatabaseSync };

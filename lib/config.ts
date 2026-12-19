@@ -75,7 +75,6 @@ export const PENNY_PER_DAY = {
   description: "One penny a day for a year, collected with your annual dues.",
 };
 
-// Auto-renewal policy
+// Auto-renewal policy (Zeffy charges renewals; this only sets local statuses)
 export const RENEWAL_GRACE_DAYS = 14; // past_due members are expired after this
-export const RENEWAL_RETRY_DAYS = 3; // wait between failed renewal attempts
 export const EXPIRING_SOON_DAYS = 30;

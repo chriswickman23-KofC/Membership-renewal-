@@ -2,9 +2,9 @@ import Link from "next/link";
 import StatusBadge from "@/components/StatusBadge";
 import { EXPIRING_SOON_DAYS, FUND_LABELS, getTier, type FundId } from "@/lib/config";
 import { formatCents, formatDate, formatDateTime } from "@/lib/format";
-import { IS_TEST_MODE } from "@/lib/payments";
-import { fundTotals, listPayments, memberStatusCounts, membersExpiringSoon } from "@/lib/repo";
-import { runRenewalsAction } from "../actions";
+import { fundTotals, getSetting, listPayments, memberStatusCounts, membersExpiringSoon } from "@/lib/repo";
+import { zeffyConfig } from "@/lib/zeffy";
+import { syncZeffyAction } from "../actions";
 
 const FUNDS: FundId[] = ["MEMBERSHIP", "PENNY"];
 
@@ -17,19 +17,26 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const allTime = fundTotals();
   const expiring = membersExpiringSoon(now.toISOString());
   const recent = listPayments({ limit: 10 });
+  const lastSync = getSetting("zeffy_last_sync_at");
 
   return (
     <div className="stack">
       <div className="page-head">
         <h1>Dashboard</h1>
-        <form action={runRenewalsAction}>
-          <button className="btn">Run due renewals now</button>
+        <form action={syncZeffyAction} className="sync">
+          <button className="btn" disabled={!zeffyConfig.apiKey}>Sync from Zeffy</button>
+          <span className="muted small">{lastSync ? `Last synced ${formatDateTime(lastSync)}` : "Never synced"}</span>
         </form>
       </div>
-      {IS_TEST_MODE && <p className="test-banner">Payments are in test mode. No real money is moving.</p>}
-      {sp.renewed !== undefined && (
+      {!zeffyConfig.apiKey && (
+        <p className="test-banner">Zeffy isn&apos;t connected yet. Add ZEFFY_API_KEY to .env.local to import membership payments.</p>
+      )}
+      {sp.sync_error && <p className="error" role="alert">Zeffy sync failed: {sp.sync_error}</p>}
+      {sp.added !== undefined && (
         <p className="notice">
-          Renewal run complete: {sp.renewed} renewed, {sp.failed} failed, {sp.expired} expired.
+          Zeffy sync complete: {sp.added} new payment{sp.added === "1" ? "" : "s"} imported, {sp.expired} membership
+          {sp.expired === "1" ? "" : "s"} expired.
+          {sp.skipped && sp.skipped !== "0" && <> {sp.skipped} skipped: {sp.skipped_detail}</>}
         </p>
       )}
 
